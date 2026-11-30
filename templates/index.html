@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorkForceSite - Quản lý Nhân công & Tổ đội Thi công Công trường</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased">
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- SIDEBAR -->
+        <aside class="w-64 bg-slate-900 text-white flex flex-col justify-between hidden md:flex">
+            <div>
+                <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-amber-500 text-slate-900 flex items-center justify-center font-bold text-xl">
+                        <i class="fa-solid fa-helmet-safety"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg tracking-wide text-amber-400">WorkForceSite</h1>
+                        <p class="text-xs text-slate-400">Quản lý Thi công Công trường</p>
+                    </div>
+                </div>
+
+                <!-- Chọn Vai Trò (Demo Phân Quyền) -->
+                <div class="p-4 bg-slate-800/60 border-b border-slate-800">
+                    <label class="block text-xs text-slate-400 mb-1 uppercase font-semibold">Vai trò đăng nhập:</label>
+                    <select id="roleSelector" onchange="applyRolePermissions()" class="w-full bg-slate-900 text-sm text-amber-400 border border-slate-700 rounded p-2 focus:outline-none">
+                        <option value="cht">Chỉ huy trưởng (Toàn quyền)</option>
+                        <option value="gs">Kỹ sư giám sát (ATLĐ & Định mức)</option>
+                        <option value="tt">Tổ trưởng (Chấm công hiện trường)</option>
+                        <option value="kt">Kế toán công trường (Lương & Ứng)</option>
+                    </select>
+                </div>
+
+                <!-- Menu Điều Hướng -->
+                <nav class="p-3 space-y-1">
+                    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-amber-500 text-slate-900">
+                        <i class="fa-solid fa-chart-pie w-5"></i> Tổng quan & Thống kê
+                    </button>
+                    <button onclick="switchTab('projects')" data-tab="projects" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+                        <i class="fa-solid fa-building w-5"></i> Công trình & Tổ đội
+                    </button>
+                    <button onclick="switchTab('workers')" data-tab="workers" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+                        <i class="fa-solid fa-users w-5"></i> Hồ sơ & An toàn LĐ
+                    </button>
+                    <button onclick="switchTab('attendance')" data-tab="attendance" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+                        <i class="fa-solid fa-calendar-check w-5"></i> Chấm công & Tăng ca
+                    </button>
+                    <button onclick="switchTab('norms')" data-tab="norms" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+                        <i class="fa-solid fa-ruler-combined w-5"></i> Đối chiếu Định mức
+                    </button>
+                    <button onclick="switchTab('payroll')" data-tab="payroll" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+                        <i class="fa-solid fa-file-invoice-dollar w-5"></i> Tạm ứng & Bảng lương
+                    </button>
+                </nav>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 text-xs text-slate-400 space-y-1">
+                <p class="font-semibold text-slate-300">SV: Hoàng Quang Anh - 222533012</p>
+                <p>Lớp: XDDD 1 - K63</p>
+                <p class="text-emerald-400"><i class="fa-solid fa-database mr-1"></i> SQLite: workforcesite.db</p>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between shadow-sm">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleMobileMenu()" class="md:hidden text-slate-600 text-xl">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h2 id="pageTitle" class="text-lg font-bold text-slate-800">Tổng quan Điều hành & Thống kê Công trường</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="roleBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                        Chỉ huy trưởng
+                    </span>
+                    <div class="text-right hidden sm:block">
+                        <p class="text-xs text-slate-500">Công trường trọng điểm</p>
+                        <p class="text-sm font-semibold text-slate-700">Tổ hợp Chung cư & TM Dịch Vọng</p>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Mobile Menu -->
+            <div id="mobileMenu" class="hidden bg-slate-900 text-white p-3 space-y-1 md:hidden">
+                <button onclick="switchTab('dashboard'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded hover:bg-slate-800">Tổng quan & Thống kê</button>
+                <button onclick="switchTab('projects'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded hover:bg-slate-800">Công trình & Tổ đội</button>
+                <button onclick="switchTab('workers'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded hover:bg-slate-800">Hồ sơ & An toàn LĐ</button>
+                <button onclick="switchTab('attendance'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded hover:bg-slate-800">Chấm công & Tăng ca</button>
+                <button onclick="switchTab('norms'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded hover:bg-slate-800">Đối chiếu Định mức</button>
+                <button onclick="switchTab('payroll'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded hover:bg-slate-800">Tạm ứng & Bảng lương</button>
+            </div>
+
+            <!-- Toast Thông báo -->
+            <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium"></div>
+
+            <!-- Dynamic Content -->
+            <main class="flex-1 overflow-y-auto p-6 space-y-6">
+
+                <!-- TAB 1: DASHBOARD -->
+                <section id="tab-dashboard" class="tab-content space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-medium text-slate-500 uppercase">Tổng nhân lực hiện trường</p>
+                                    <h3 id="kpiTotalWorkers" class="text-2xl font-bold text-slate-800 mt-1">0</h3>
+                                </div>
+                                <div class="p-2.5 bg-blue-50 text-blue-600 rounded-lg"><i class="fa-solid fa-users"></i></div>
+                            </div>
+                            <p class="text-xs text-emerald-600 mt-2"><i class="fa-solid fa-circle-check"></i> Đang phân bổ tại các tổ đội</p>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-medium text-slate-500 uppercase">Tổng công thực tế (Kỳ)</p>
+                                    <h3 id="kpiTotalManDays" class="text-2xl font-bold text-slate-800 mt-1">0</h3>
+                                </div>
+                                <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fa-solid fa-clipboard-check"></i></div>
+                            </div>
+                            <p id="kpiOvertimeHours" class="text-xs text-slate-500 mt-2">Tăng ca: 0 giờ</p>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-medium text-slate-500 uppercase">Cảnh báo An toàn LĐ</p>
+                                    <h3 id="kpiSafetyAlerts" class="text-2xl font-bold text-red-600 mt-1">0</h3>
+                                </div>
+                                <div class="p-2.5 bg-red-50 text-red-600 rounded-lg"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                            </div>
+                            <p class="text-xs text-red-600 mt-2">Thiếu PPE hoặc hết hạn chứng chỉ</p>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-medium text-slate-500 uppercase">Quỹ lương thực lĩnh (VNĐ)</p>
+                                    <h3 id="kpiTotalPayroll" class="text-2xl font-bold text-amber-600 mt-1">0 đ</h3>
+                                </div>
+                                <div class="p-2.5 bg-amber-50 text-amber-600 rounded-lg"><i class="fa-solid fa-coins"></i></div>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">Đã cộng tăng ca & trừ tạm ứng</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-shield-halved text-red-500"></i> Cảnh báo Vi phạm / Hết hạn An toàn Lao động
+                            </h4>
+                            <div id="dashboardSafetyList" class="space-y-2.5"></div>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-people-group text-blue-600"></i> Quân số & Phân bổ theo Tổ đội
+                            </h4>
+                            <div id="dashboardTeamStats" class="space-y-3"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: CÔNG TRÌNH & TỔ ĐỘI -->
+                <section id="tab-projects" class="tab-content hidden space-y-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-4">1. Danh mục Công trình & Hạng mục Thi công</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 border-b">
+                                        <th class="p-3">Mã CT</th>
+                                        <th class="p-3">Tên công trình</th>
+                                        <th class="p-3">Địa điểm</th>
+                                        <th class="p-3">Hạng mục triển khai</th>
+                                        <th class="p-3">Công kế hoạch</th>
+                                        <th class="p-3">Trạng thái</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="projectTableBody" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-3">2. Thêm mới & Quản lý Tổ đội Thi công</h3>
+                        <form onsubmit="submitTeam(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end mb-5 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tên tổ đội</label>
+                                <input type="text" id="teamName" required placeholder="VD: Tổ Sơn bả số 2" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tổ trưởng phụ trách</label>
+                                <input type="text" id="teamLeader" required placeholder="Họ tên tổ trưởng" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Chuyên môn</label>
+                                <input type="text" id="teamSpecialty" required placeholder="VD: Sơn bả hoàn thiện" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Hạng mục phân bổ</label>
+                                <select id="teamCategory" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                                    <option value="Phần Móng">Phần Móng</option>
+                                    <option value="Phần Thân Thô">Phần Thân Thô</option>
+                                    <option value="Hoàn Thiện">Hoàn Thiện</option>
+                                    <option value="Cơ Điện (MEP)">Cơ Điện (MEP)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold py-2 px-4 rounded-lg text-sm">
+                                    + Thêm Tổ đội
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 border-b">
+                                        <th class="p-3">Tên tổ đội</th>
+                                        <th class="p-3">Tổ trưởng phụ trách</th>
+                                        <th class="p-3">Chuyên môn</th>
+                                        <th class="p-3">Hạng mục phân bổ</th>
+                                        <th class="p-3">Quân số hiện tại</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="teamTableBody" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: HỒ SƠ NHÂN CÔNG & AN TOÀN LAO ĐỘNG -->
+                <section id="tab-workers" class="tab-content hidden space-y-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-1">Thêm Mới & Kiểm Soát Hồ Sơ An Toàn Lao Động</h3>
+                        <p class="text-xs text-slate-500 mb-4">Hệ thống tự động chặn chấm công đối với nhân công hết hạn chứng chỉ ATLĐ hoặc thiếu trang bị bảo hộ (PPE).</p>
+
+                        <form onsubmit="submitWorker(event)" class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-7 gap-3 items-end mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Họ và tên</label>
+                                <input type="text" id="wName" required placeholder="Nguyễn Văn A" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Số CCCD</label>
+                                <input type="text" id="wCccd" required placeholder="001099..." class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tổ đội</label>
+                                <select id="wTeam" required class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Bậc thợ / Tay nghề</label>
+                                <input type="text" id="wSkill" required placeholder="Thợ xây 3/7" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn giá ngày (VNĐ)</label>
+                                <input type="number" id="wRate" step="10000" required value="420000" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Hạn chứng chỉ ATLĐ</label>
+                                <input type="date" id="wExpiry" required value="2027-06-30" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg text-sm">
+                                    + Thêm Nhân công
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 border-b">
+                                        <th class="p-3">Họ tên & CCCD</th>
+                                        <th class="p-3">Tổ đội / Bậc thợ</th>
+                                        <th class="p-3">Đơn giá / ngày</th>
+                                        <th class="p-3">Hạn CC ATLĐ</th>
+                                        <th class="p-3">Trang bị PPE</th>
+                                        <th class="p-3">Trạng thái ATLĐ</th>
+                                        <th class="p-3 text-center">Xử lý</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="workerTableBody" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: CHẤM CÔNG & TĂNG CA -->
+                <section id="tab-attendance" class="tab-content hidden space-y-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-4">Ghi nhận Chấm công Hiện trường (Chống trùng ca & Kiểm tra ATLĐ)</h3>
+                        <form onsubmit="submitAttendance(event)" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày làm việc</label>
+                                <input type="date" id="attDate" required class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Nhân công</label>
+                                <select id="attWorker" required class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Hạng mục thi công</label>
+                                <select id="attCategory" required class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                                    <option value="Phần Móng">Phần Móng</option>
+                                    <option value="Phần Thân Thô">Phần Thân Thô</option>
+                                    <option value="Hoàn Thiện">Hoàn Thiện</option>
+                                    <option value="Cơ Điện (MEP)">Cơ Điện (MEP)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Ca / Số công</label>
+                                <select id="attShift" required class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                                    <option value="1.0|Nguyên ngày">Nguyên ngày (1.0 công)</option>
+                                    <option value="0.5|Ca Sáng">Ca Sáng (0.5 công)</option>
+                                    <option value="0.5|Ca Chiều">Ca Chiều (0.5 công)</option>
+                                    <option value="1.0|Ca Đêm">Ca Đêm (1.0 công)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tăng ca (Giờ x Hệ số)</label>
+                                <div class="flex gap-1">
+                                    <input type="number" id="attOtHours" min="0" max="8" step="0.5" value="0" class="w-1/2 border border-slate-300 rounded-lg p-2 text-sm">
+                                    <select id="attOtRate" class="w-1/2 border border-slate-300 rounded-lg p-2 text-sm">
+                                        <option value="1.5">x1.5</option>
+                                        <option value="2.0">x2.0</option>
+                                        <option value="3.0">x3.0</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-4 rounded-lg text-sm">
+                                    <i class="fa-solid fa-check mr-1"></i> Lưu Chấm Công
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-3">Nhật ký Chấm công Đã Ghi Nhận</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 border-b">
+                                        <th class="p-3">Ngày</th>
+                                        <th class="p-3">Nhân công</th>
+                                        <th class="p-3">Tổ đội</th>
+                                        <th class="p-3">Hạng mục</th>
+                                        <th class="p-3">Ca làm</th>
+                                        <th class="p-3">Công chuẩn</th>
+                                        <th class="p-3">Tăng ca</th>
+                                        <th class="p-3 text-center">Xóa</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendanceTableBody" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: ĐỐI CHIẾU ĐỊNH MỨC -->
+                <section id="tab-norms" class="tab-content hidden space-y-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-1">Cập nhật Khối lượng Hoàn thành & Đối chiếu Định mức Nhân công</h3>
+                        <p class="text-xs text-slate-500 mb-4">Ngày công định mức = Khối lượng hoàn thành × Định mức (công/đơn vị). Tự động so sánh với ngày công thực tế chấm theo hạng mục.</p>
+
+                        <form onsubmit="submitNorm(event)" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Hạng mục</label>
+                                <select id="normCategory" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                                    <option value="Phần Móng">Phần Móng</option>
+                                    <option value="Phần Thân Thô">Phần Thân Thô</option>
+                                    <option value="Hoàn Thiện">Hoàn Thiện</option>
+                                    <option value="Cơ Điện (MEP)">Cơ Điện (MEP)</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Mã hiệu & Tên công tác</label>
+                                <input type="text" id="normTaskName" required placeholder="VD: AF.11210 - Đổ bê tông móng" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn vị tính</label>
+                                <input type="text" id="normUnit" required placeholder="m3 / m2 / tấn" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">KL & Định mức</label>
+                                <div class="flex gap-1">
+                                    <input type="number" id="normVolume" step="0.1" required placeholder="KL" class="w-1/2 border border-slate-300 rounded-lg p-2 text-sm">
+                                    <input type="number" id="normRate" step="0.01" required placeholder="ĐM" class="w-1/2 border border-slate-300 rounded-lg p-2 text-sm">
+                                </div>
+                            </div>
+                            <div>
+                                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg text-sm">
+                                    + Thêm Định mức
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 border-b">
+                                        <th class="p-3">Hạng mục</th>
+                                        <th class="p-3">Công tác</th>
+                                        <th class="p-3">KL Nghiệm thu</th>
+                                        <th class="p-3">Định mức</th>
+                                        <th class="p-3">Công Định mức</th>
+                                        <th class="p-3">Công Thực tế</th>
+                                        <th class="p-3">Chênh lệch</th>
+                                        <th class="p-3">Đánh giá</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="normTableBody" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 6: TẠM ỨNG & BẢNG LƯƠNG -->
+                <section id="tab-payroll" class="tab-content hidden space-y-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-base mb-3">1. Ghi nhận Khoản Tạm ứng Nhân công</h3>
+                        <form onsubmit="submitAdvance(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Nhân công nhận ứng</label>
+                                <select id="advWorker" required class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền tạm ứng (VNĐ)</label>
+                                <input type="number" id="advAmount" step="50000" min="50000" required placeholder="500000" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Lý do / Đợt ứng</label>
+                                <input type="text" id="advReason" required placeholder="Tạm ứng đợt 1 giữa tháng" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                            </div>
+                            <div>
+                                <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold py-2 px-4 rounded-lg text-sm">
+                                    Duyệt Chi Tạm Ứng
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-base">2. Bảng Tổng hợp Thanh toán Lương Công trường</h3>
+                                <p class="text-xs text-slate-500">Thực lĩnh = (Công thường × Đơn giá) + Tiền tăng ca + Phụ cấp - Khấu trừ tạm ứng</p>
+                            </div>
+                            <a href="/api/export-payroll" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3.5 py-2 rounded-lg text-xs inline-flex items-center">
+                                <i class="fa-solid fa-file-excel mr-1.5"></i> Xuất Bảng Lương (Excel CSV)
+                            </a>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-600 border-b">
+                                        <th class="p-3">Nhân công</th>
+                                        <th class="p-3">Tổ đội</th>
+                                        <th class="p-3">Đơn giá/ngày</th>
+                                        <th class="p-3">Tổng công</th>
+                                        <th class="p-3">Tiền công thường</th>
+                                        <th class="p-3">Tiền tăng ca</th>
+                                        <th class="p-3">Phụ cấp</th>
+                                        <th class="p-3 text-red-600">Đã tạm ứng</th>
+                                        <th class="p-3 font-bold text-emerald-700">Thực lĩnh</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="payrollTableBody" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        let appData = null;
+
+        const tabTitles = {
+            dashboard: "Tổng quan Điều hành & Thống kê Công trường",
+            projects: "Quản lý Công trình & Tổ đội Thi công",
+            workers: "Hồ sơ Nhân công & Kiểm soát An toàn Lao động",
+            attendance: "Chấm công Hiện trường & Tăng ca",
+            norms: "Đối chiếu Định mức & Năng suất Lao động",
+            payroll: "Quản lý Tạm ứng & Tổng hợp Bảng lương"
+        };
+
+        const roleConfig = {
+            cht: { label: "Chỉ huy trưởng", allowed: ["dashboard", "projects", "workers", "attendance", "norms", "payroll"] },
+            gs:  { label: "Kỹ sư giám sát", allowed: ["dashboard", "projects", "workers", "attendance", "norms"] },
+            tt:  { label: "Tổ trưởng", allowed: ["dashboard", "workers", "attendance"] },
+            kt:  { label: "Kế toán công trường", allowed: ["dashboard", "attendance", "payroll"] }
+        };
+
+        function formatMoney(num) {
+            return Number(num).toLocaleString("vi-VN") + " đ";
+        }
+
+        function showToast(msg, isError = false) {
+            const box = document.getElementById("toastBox");
+            box.textContent = msg;
+            box.className = `fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium ${isError ? "bg-red-600" : "bg-emerald-600"}`;
+            box.classList.remove("hidden");
+            setTimeout(() => box.classList.add("hidden"), 4500);
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById("mobileMenu").classList.toggle("hidden");
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+            document.getElementById("tab-" + tabId).classList.remove("hidden");
+
+            document.querySelectorAll(".nav-btn").forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-amber-500 text-slate-900";
+                } else {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800";
+                }
+            });
+            document.getElementById("pageTitle").textContent = tabTitles[tabId];
+            applyRolePermissions();
+        }
+
+        function applyRolePermissions() {
+            const role = document.getElementById("roleSelector").value;
+            const cfg = roleConfig[role];
+            document.getElementById("roleBadge").textContent = cfg.label;
+
+            document.querySelectorAll(".nav-btn").forEach(btn => {
+                if (!cfg.allowed.includes(btn.dataset.tab)) {
+                    btn.classList.add("role-disabled");
+                } else {
+                    btn.classList.remove("role-disabled");
+                }
+            });
+        }
+
+        async function loadOverview() {
+            const res = await fetch("/api/overview");
+            appData = await res.json();
+            renderAll();
+        }
+
+        function renderAll() {
+            if (!appData) return;
+
+            // 1. KPIs
+            document.getElementById("kpiTotalWorkers").textContent = appData.kpis.total_workers + " người";
+            document.getElementById("kpiTotalManDays").textContent = appData.kpis.total_mandays + " công";
+            document.getElementById("kpiOvertimeHours").textContent = `Tổng tăng ca: ${appData.kpis.total_ot_hours} giờ`;
+            document.getElementById("kpiSafetyAlerts").textContent = appData.kpis.safety_alerts_count + " trường hợp";
+            document.getElementById("kpiTotalPayroll").textContent = formatMoney(appData.kpis.total_payroll);
+
+            // Dashboard Safety Alerts
+            const safetyList = document.getElementById("dashboardSafetyList");
+            if (appData.safety_alerts.length === 0) {
+                safetyList.innerHTML = `<p class="text-sm text-emerald-600 bg-emerald-50 p-3 rounded-lg">Tất cả nhân công đều đủ điều kiện An toàn Lao động.</p>`;
+            } else {
+                safetyList.innerHTML = appData.safety_alerts.map(w => `
+                    <div class="p-3 bg-red-50 border border-red-200 rounded-lg flex justify-between items-center safety-pulse">
+                        <div>
+                            <p class="font-semibold text-sm text-red-800">${w.full_name} <span class="text-xs font-normal text-slate-600">(${w.team_name})</span></p>
+                            <p class="text-xs text-red-600 mt-0.5"><i class="fa-solid fa-circle-exclamation mr-1"></i>${w.safety_note}</p>
+                        </div>
+                        <button onclick="fixSafety(${w.id})" class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-xs rounded font-medium">
+                            Khắc phục ngay
+                        </button>
+                    </div>
+                `).join("");
+            }
+
+            // Dashboard Team Stats
+            const teamStats = document.getElementById("dashboardTeamStats");
+            teamStats.innerHTML = appData.teams.map(t => `
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
+                    <div>
+                        <p class="font-semibold text-sm text-slate-800">${t.name}</p>
+                        <p class="text-xs text-slate-500">Tổ trưởng: ${t.leader} • Hạng mục: ${t.category}</p>
+                    </div>
+                    <span class="px-2.5 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">${t.worker_count} nhân công</span>
+                </div>
+            `).join("");
+
+            // 2. Projects & Teams
+            document.getElementById("projectTableBody").innerHTML = appData.projects.map(p => `
+                <tr>
+                    <td class="p-3 font-semibold text-blue-600">${p.id}</td>
+                    <td class="p-3 font-semibold">${p.name}</td>
+                    <td class="p-3 text-slate-600">${p.location}</td>
+                    <td class="p-3 text-xs">${p.categories}</td>
+                    <td class="p-3 font-medium">${p.planned_mandays} công</td>
+                    <td class="p-3"><span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">${p.status}</span></td>
+                </tr>
+            `).join("");
+
+            document.getElementById("teamTableBody").innerHTML = appData.teams.map(t => `
+                <tr>
+                    <td class="p-3 font-semibold">${t.name}</td>
+                    <td class="p-3">${t.leader}</td>
+                    <td class="p-3 text-slate-600">${t.specialty}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 bg-slate-200 rounded text-xs">${t.category}</span></td>
+                    <td class="p-3 font-bold text-blue-600">${t.worker_count} người</td>
+                </tr>
+            `).join("");
+
+            // 3. Workers
+            document.getElementById("workerTableBody").innerHTML = appData.workers.map(w => `
+                <tr>
+                    <td class="p-3">
+                        <p class="font-semibold text-slate-800">${w.full_name}</p>
+                        <p class="text-xs text-slate-500">CCCD: ${w.cccd}</p>
+                    </td>
+                    <td class="p-3">
+                        <p class="text-slate-800">${w.team_name}</p>
+                        <p class="text-xs text-slate-500">${w.skill_level}</p>
+                    </td>
+                    <td class="p-3 font-medium">${formatMoney(w.daily_rate)}</td>
+                    <td class="p-3 text-xs">${w.cert_expiry}</td>
+                    <td class="p-3 text-xs">${w.ppe_status}</td>
+                    <td class="p-3">
+                        ${w.is_safe
+                            ? `<span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">Đủ điều kiện</span>`
+                            : `<span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold">${w.safety_note}</span>`
+                        }
+                    </td>
+                    <td class="p-3 text-center">
+                        ${!w.is_safe
+                            ? `<button onclick="fixSafety(${w.id})" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold rounded">Cấp PPE / Gia hạn</button>`
+                            : `<span class="text-xs text-slate-400">Hợp lệ</span>`
+                        }
+                    </td>
+                </tr>
+            `).join("");
+
+            // Dropdown Selects
+            const teamOptions = appData.teams.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+            document.getElementById("wTeam").innerHTML = teamOptions;
+
+            const workerOptions = appData.workers.map(w =>
+                `<option value="${w.id}">${w.full_name} (${w.team_name}) ${w.is_safe ? "" : "⚠️ Vi phạm ATLĐ"}</option>`
+            ).join("");
+            document.getElementById("attWorker").innerHTML = workerOptions;
+            document.getElementById("advWorker").innerHTML = workerOptions;
+
+            // 4. Attendance
+            document.getElementById("attendanceTableBody").innerHTML = appData.attendance.map(a => `
+                <tr>
+                    <td class="p-3 text-slate-600">${a.work_date}</td>
+                    <td class="p-3 font-semibold">${a.full_name}</td>
+                    <td class="p-3 text-xs text-slate-500">${a.team_name}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs">${a.category}</span></td>
+                    <td class="p-3 text-xs">${a.shift_name}</td>
+                    <td class="p-3 font-bold text-emerald-600">${a.man_day}</td>
+                    <td class="p-3 text-xs">${a.ot_hours > 0 ? `${a.ot_hours}h (x${a.ot_rate})` : "-"}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="deleteAttendance(${a.id})" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join("");
+
+            // 5. Norms
+            document.getElementById("normTableBody").innerHTML = appData.norms.map(n => {
+                const isOver = n.diff > 0;
+                return `
+                    <tr>
+                        <td class="p-3 font-medium">${n.category}</td>
+                        <td class="p-3 text-slate-700">${n.task_code_name}</td>
+                        <td class="p-3">${n.completed_volume} ${n.unit}</td>
+                        <td class="p-3">${n.norm_rate} công/${n.unit}</td>
+                        <td class="p-3 font-bold text-blue-600">${n.planned_days} công</td>
+                        <td class="p-3 font-bold text-slate-800">${n.actual_days} công</td>
+                        <td class="p-3 font-bold ${isOver ? "text-red-600" : "text-emerald-600"}">
+                            ${n.diff > 0 ? "+" + n.diff : n.diff} công
+                        </td>
+                        <td class="p-3">
+                            ${isOver
+                                ? `<span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold">Vượt định mức</span>`
+                                : `<span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">Đạt / Tiết kiệm</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            // 6. Payroll
+            document.getElementById("payrollTableBody").innerHTML = appData.payroll.map(p => `
+                <tr>
+                    <td class="p-3 font-semibold">${p.full_name}</td>
+                    <td class="p-3 text-xs text-slate-500">${p.team_name}</td>
+                    <td class="p-3">${formatMoney(p.daily_rate)}</td>
+                    <td class="p-3 font-bold">${p.total_days}</td>
+                    <td class="p-3">${formatMoney(p.base_pay)}</td>
+                    <td class="p-3 text-blue-600">${formatMoney(p.ot_pay)}</td>
+                    <td class="p-3">${formatMoney(p.allowance)}</td>
+                    <td class="p-3 text-red-600">-${formatMoney(p.total_adv)}</td>
+                    <td class="p-3 font-bold text-emerald-700">${formatMoney(p.net_pay)}</td>
+                </tr>
+            `).join("");
+        }
+
+        // ================= API CALLS =================
+        async function submitTeam(e) {
+            e.preventDefault();
+            const payload = {
+                name: document.getElementById("teamName").value,
+                leader: document.getElementById("teamLeader").value,
+                specialty: document.getElementById("teamSpecialty").value,
+                category: document.getElementById("teamCategory").value
+            };
+            const res = await fetch("/api/teams", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            showToast(data.message);
+            e.target.reset();
+            loadOverview();
+        }
+
+        async function submitWorker(e) {
+            e.preventDefault();
+            const payload = {
+                full_name: document.getElementById("wName").value,
+                cccd: document.getElementById("wCccd").value,
+                phone: "0900000000",
+                team_id: document.getElementById("wTeam").value,
+                skill_level: document.getElementById("wSkill").value,
+                daily_rate: document.getElementById("wRate").value,
+                allowance: 100000,
+                safety_trained: true,
+                cert_expiry: document.getElementById("wExpiry").value,
+                ppe_status: "Đầy đủ"
+            };
+            const res = await fetch("/api/workers", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            showToast(data.message);
+            e.target.reset();
+            loadOverview();
+        }
+
+        async function fixSafety(workerId) {
+            const res = await fetch(`/api/workers/${workerId}/fix-safety`, { method: "POST" });
+            const data = await res.json();
+            showToast(data.message);
+            loadOverview();
+        }
+
+        async function submitAttendance(e) {
+            e.preventDefault();
+            const [manDay, shiftName] = document.getElementById("attShift").value.split("|");
+            const payload = {
+                work_date: document.getElementById("attDate").value,
+                worker_id: document.getElementById("attWorker").value,
+                category: document.getElementById("attCategory").value,
+                shift_name: shiftName,
+                man_day: manDay,
+                ot_hours: document.getElementById("attOtHours").value,
+                ot_rate: document.getElementById("attOtRate").value
+            };
+            const res = await fetch("/api/attendance", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.message, true);
+            } else {
+                showToast(data.message);
+                loadOverview();
+            }
+        }
+
+        async function deleteAttendance(attId) {
+            await fetch(`/api/attendance/${attId}`, { method: "DELETE" });
+            showToast("Đã xóa bản ghi chấm công");
+            loadOverview();
+        }
+
+        async function submitNorm(e) {
+            e.preventDefault();
+            const payload = {
+                category: document.getElementById("normCategory").value,
+                task_code_name: document.getElementById("normTaskName").value,
+                unit: document.getElementById("normUnit").value,
+                completed_volume: document.getElementById("normVolume").value,
+                norm_rate: document.getElementById("normRate").value
+            };
+            const res = await fetch("/api/norms", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            showToast(data.message);
+            e.target.reset();
+            loadOverview();
+        }
+
+        async function submitAdvance(e) {
+            e.preventDefault();
+            const payload = {
+                worker_id: document.getElementById("advWorker").value,
+                amount: document.getElementById("advAmount").value,
+                reason: document.getElementById("advReason").value
+            };
+            const res = await fetch("/api/advances", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            showToast(data.message);
+            e.target.reset();
+            loadOverview();
+        }
+
+        // Khởi tạo ngày mặc định hôm nay & tải dữ liệu
+        document.getElementById("attDate").valueAsDate = new Date();
+        loadOverview();
+    </script>
+</body>
+</html>
